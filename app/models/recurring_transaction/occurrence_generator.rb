@@ -63,6 +63,24 @@ class RecurringTransaction
       upsert_window(from, through)
     end
 
+    # The dates through `through` that have no row yet, as unsaved occurrences,
+    # for looking further ahead than the stored horizon without writing.
+    def projected(through:)
+      return [] unless series.active?
+
+      from = [ Date.current, (series.anchor_date if series.manual?) ].compact.max
+      schedule = series.schedule
+      stored = series.recurring_occurrences.where(original_due_on: (from - half_cycle(schedule))..).pluck(:original_due_on).to_set
+      stood_in = stood_in_for(schedule, from, through)
+
+      schedule.occurrence_pairs_between(from, through)
+              .reject { |pair| stored.include?(pair.original_due_on) || stood_in.include?(pair.original_due_on) || pair.due_on < Date.current }
+              .map do |pair|
+        RecurringOccurrence.new(recurring_transaction: series, family_id: series.family_id, currency: series.currency,
+                                original_due_on: pair.original_due_on, due_on: pair.due_on)
+      end
+    end
+
     private
       def single_payment?
         series.ends_after_count? && series.end_after_count == 1

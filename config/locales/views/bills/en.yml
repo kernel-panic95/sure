@@ -162,6 +162,11 @@ en:
       before_next_paycheck: Before your next paycheck
       due_before_date: "%{amount} due before %{date}"
     paycheck:
+      layout:
+        aria_label: Month layout
+        detailed: Detailed
+        compact: Compact
+        closed: All closed
       unconvertible:
         one: "1 obligation is not included, no exchange rate available"
         other: "%{count} obligations are not included, no exchange rate available"

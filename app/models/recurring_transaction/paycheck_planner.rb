@@ -83,7 +83,12 @@ class RecurringTransaction
     end
 
     # nil when no income schedule is declared (the view prompts for one).
-    def plan(periods_limit: 3)
+    # `through` plans every payday up to that date, projecting the dates not yet
+    # stored, instead of the next `periods_limit`. Without `reserve_ahead`, each
+    # period carries only its own bills.
+    def plan(periods_limit: 3, through: nil, reserve_ahead: true)
+      @through = through
+      @reserve_ahead = reserve_ahead
       incomes = upcoming_income_occurrences
       return nil if incomes.empty?
 
@@ -128,23 +133,45 @@ class RecurringTransaction
     end
 
     private
+      attr_reader :through, :reserve_ahead
+
       # Declared income only. Sign alone proves nothing: a recurring one-cent
       # balance transfer is income by sign and a payday by nothing.
       def upcoming_income_occurrences
-        @upcoming_income_occurrences ||=
-          family.recurring_occurrences
-                .open_status
-                .joins(:recurring_transaction)
-                .where(recurring_transactions: { status: :active, bill_type: :income, manual: true })
-                .merge(RecurringTransaction.accessible_by(user))
-                .where("recurring_occurrences.due_on >= ?", Date.current)
-                .includes(:recurring_transaction)
-                .order(:due_on)
-                .to_a
+        @upcoming_income_occurrences ||= begin
+          stored = family.recurring_occurrences
+                         .open_status
+                         .joins(:recurring_transaction)
+                         .merge(income_series)
+                         .where("recurring_occurrences.due_on >= ?", Date.current)
+                         .includes(:recurring_transaction)
+                         .order(:due_on)
+                         .to_a
+
+          if through
+            (stored + projected(income_series)).select { |occurrence| occurrence.due_on <= through }.sort_by(&:due_on)
+          else
+            stored
+          end
+        end
+      end
+
+      def income_series
+        family.recurring_transactions
+              .where(status: :active, bill_type: :income, manual: true)
+              .merge(RecurringTransaction.accessible_by(user))
+      end
+
+      def projected(series_scope)
+        series_scope.flat_map do |series|
+          RecurringTransaction::OccurrenceGenerator.new(series).projected(through: through)
+        end
       end
 
       # Today up to the first paycheck is its own period, then one per paycheck.
       def period_boundaries(incomes, periods_limit)
+        return ([ Date.current ] + incomes.map(&:due_on) + [ through + 1 ]).uniq if through
+
         dates = incomes.map(&:due_on).uniq.first(periods_limit + 1)
         boundaries = ([ Date.current ] + dates).uniq
 
@@ -201,7 +228,8 @@ class RecurringTransaction
         # Chronological, so each window's own bills claim its paycheck before
         # any later window's overflow reaches back for the spare.
         occurrences = open_payable_occurrences(periods.last[:ends_on])
-                        .sort_by { |occurrence| [ occurrence.effective_due_on, occurrence.id ] }
+        occurrences += projected(payable_series).select { |occurrence| occurrence.due_on <= periods.last[:ends_on] } if through
+        occurrences = occurrences.sort_by { |occurrence| [ occurrence.effective_due_on, occurrence.id.to_s ] }
 
         occurrences.each do |occurrence|
           remaining = to_family_currency(occurrence.remaining_amount_money)
@@ -221,7 +249,7 @@ class RecurringTransaction
           # Earlier paychecks, nearest first. The earliest takes whatever the
           # others could not and goes short, so the gap shows now rather than
           # the week the bill arrives.
-          sources = (0...home).select { |index| periods[index][:income].positive? }.reverse
+          sources = reserve_ahead ? (0...home).select { |index| periods[index][:income].positive? }.reverse : []
 
           sources.each do |index|
             break unless uncovered.positive?
@@ -253,25 +281,30 @@ class RecurringTransaction
         end
       end
 
-      def open_payable_occurrences(through)
+      def payable_series
         # Family-scoped: an unbounded subquery here scans every account in the
         # installation.
         debt_accounts = Account.where(family_id: family.id, accountable_type: %w[CreditCard Loan]).select(:id)
 
-        family.recurring_occurrences
-              .open_status
-              .joins(:recurring_transaction)
-              .where(recurring_transactions: { status: :active })
+        family.recurring_transactions
+              .where(status: :active)
               .where("recurring_transactions.amount > 0")
               .merge(
                 RecurringTransaction.where(destination_account_id: nil)
                                     .or(RecurringTransaction.where(destination_account_id: debt_accounts))
               )
               .merge(RecurringTransaction.accessible_by(user))
+      end
+
+      def open_payable_occurrences(last_day)
+        family.recurring_occurrences
+              .open_status
+              .joins(:recurring_transaction)
+              .merge(payable_series)
               # The snoozed date, as apportion_bills reads it. A bill snoozed
               # past the plan is not one of its bills, not even one it failed
               # to convert.
-              .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} <= ?", through)
+              .where("#{RecurringOccurrence::EFFECTIVE_DUE_ON_SQL} <= ?", last_day)
               .includes(recurring_transaction: :merchant)
               .to_a
               .tap { |occurrences| preload_confirmed_sums(occurrences) }

@@ -11,8 +11,8 @@
   <span class="w-14 shrink-0 text-xs tabular-nums <%= overdue ? "text-destructive" : "text-secondary" %>" data-paycheck-item-date><%= l(item.occurrence.effective_due_on, format: :short) %></span>
 
   <span class="min-w-0 flex-1 truncate">
-    <%= link_to series.display_name, recurring_occurrence_path(item.occurrence),
-          data: { turbo_frame: :drawer }, class: "text-sm text-primary hover:underline" %>
+    <%= link_to series.display_name, occurrence_drawer_path(item.occurrence),
+          data: { turbo_frame: :drawer, turbo_prefetch: false }, class: "text-sm text-primary hover:underline" %>
     <%= render "recurring_occurrences/adjusted_pill", occurrence: item.occurrence %>
     <% if reserved && item.remaining_total > item.share %>
       <span class="text-xs text-subdued privacy-sensitive">

@@ -207,23 +207,34 @@ class BillsController < ApplicationController
     # The next dates of the open bill: stored rows where the schedule has been
     # materialized, unsaved ones beyond that. Nothing is written by reading.
     def upcoming_occurrences
-      stored = @series.recurring_occurrences.where("due_on >= ?", Date.current).order(:due_on).to_a
-      pairs = @series.schedule.occurrence_pairs_between(Date.current, Date.current + 800)
-      taken = stored.map(&:original_due_on).to_set
-      planned = pairs.reject { |pair| taken.include?(pair.original_due_on) || (stored.any? && pair.due_on <= stored.last.due_on) }
-                     .first(UPCOMING_SHOWN)
-                     .map do |pair|
-        RecurringOccurrence.new(recurring_transaction: @series, family: Current.family, currency: @series.currency,
-                                original_due_on: pair.original_due_on, due_on: pair.due_on)
-      end
+      stored = @series.recurring_occurrences.scheduled.where("due_on >= ?", Date.current).to_a
+      projected = RecurringTransaction::OccurrenceGenerator.new(@series).projected(through: Date.current + 800)
 
-      (stored.select(&:scheduled?) + planned).first(UPCOMING_SHOWN)
+      (stored + projected).sort_by(&:due_on).first(UPCOMING_SHOWN)
+    end
+
+    INCOME_PLAN_LAYOUTS = %w[detailed compact closed].freeze
+
+    # To the end of the year, rolling into the next one for the last two months
+    # so there is always something ahead.
+    def income_plan_through
+      today = Date.current
+      Date.new(today.month >= 11 ? today.year + 1 : today.year, 12, 31)
+    end
+
+    # The chosen layout is remembered in this browser.
+    def income_plan_layout
+      chosen = params[:layout].presence_in(INCOME_PLAN_LAYOUTS)
+      cookies.permanent[:income_plan_layout] = chosen if chosen
+
+      chosen || cookies[:income_plan_layout].presence_in(INCOME_PLAN_LAYOUTS) || INCOME_PLAN_LAYOUTS.first
     end
 
     def load_paycheck_plan
       planner = RecurringTransaction::PaycheckPlanner.new(Current.family, user: Current.user)
       # An empty plan (no periods to spread anything across) renders as no plan.
-      @plan = planner.plan.presence
+      @plan = planner.plan(through: income_plan_through, reserve_ahead: false).presence
+      @plan_layout = income_plan_layout
       @plan_unconvertible = planner.unconvertible_count
 
       @income_series = Current.family.recurring_transactions

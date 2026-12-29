@@ -111,6 +111,13 @@ module BillsHelper
   # periods, and which of the two bridge states applies -- short earns the
   # warning, covered-with-items earns the quiet strip. An unknown cash balance
   # proves neither state, so it must not render either cash-dependent partial.
+  # A date the plan only projected has no row to address yet.
+  def occurrence_drawer_path(occurrence)
+    return recurring_occurrence_path(occurrence) if occurrence.persisted?
+
+    recurring_transaction_occurrence_path(occurrence.recurring_transaction, due_on: occurrence.due_on.iso8601)
+  end
+
   def paycheck_plan_sections(plan)
     return {} if plan.blank?
 

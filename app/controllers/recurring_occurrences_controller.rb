@@ -5,7 +5,7 @@ class RecurringOccurrencesController < ApplicationController
   layout "settings"
 
   before_action :ensure_recurring_enabled
-  before_action :set_occurrence, except: :create_override
+  before_action :set_occurrence, except: %i[create_override open]
   before_action :ensure_series_writable, only: %i[mark_paid skip reopen snooze override_amount]
 
   # The dialog is delivered into the shared <turbo-frame id="modal"> (see
@@ -57,6 +57,16 @@ class RecurringOccurrencesController < ApplicationController
   # bill is still there afterwards. A blank amount resets to the plan.
   def override_amount
     apply_override(@occurrence)
+  end
+
+  def open
+    series = Current.family.recurring_transactions.accessible_by(Current.user).find(params[:recurring_transaction_id])
+    date = Date.iso8601(params.require(:due_on))
+    RecurringTransaction::OccurrenceGenerator.new(series).backfill!(from: date, through: date)
+
+    redirect_to recurring_occurrence_path(series.recurring_occurrences.find_by!(due_on: date))
+  rescue Date::Error
+    head :not_found
   end
 
   def create_override

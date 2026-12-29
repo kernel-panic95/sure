@@ -661,6 +661,9 @@ Rails.application.routes.draw do
   end
   get "bills_feed/:token", to: "bills_feeds#show", as: :bills_feed, defaults: { format: :ics }
 
+  get "recurring_transactions/:recurring_transaction_id/occurrence",
+    to: "recurring_occurrences#open", as: :recurring_transaction_occurrence
+
   # Adjusting a date the schedule has not materialized yet, from the bill.
   post "recurring_transactions/:recurring_transaction_id/occurrence_override",
     to: "recurring_occurrences#create_override", as: :recurring_transaction_occurrence_override

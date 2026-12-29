@@ -1198,7 +1198,8 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     assert_match I18n.l(payday, format: :short), response.body
     assert_match I18n.t("bills.paycheck.period_source", source: "Paycheck"), response.body
     assert_match "Rent", response.body
-    assert_match I18n.t("bills.paycheck.safe_after_bills"), response.body
+    # Rent outgrows one paycheck, and the month carries that itself.
+    assert_match I18n.t("bills.paycheck.short_after_bills"), response.body
   end
 
   test "a pay period marker totals the bills due after the month's end" do
@@ -1220,10 +1221,9 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     assert_match I18n.t("bills.pay_period.due_before_date", amount: "$980.00", date: I18n.l(Date.new(2026, 11, 21), format: :short)), response.body
   end
 
-  # A lone materialized paycheck landing today collapses the planner's
-  # boundary list to a single date, which yields an empty plan; the page must
-  # treat that like no plan instead of crashing on plan.last.
-  test "the paycheck view survives a lone paycheck landing today" do
+  # Only today's paycheck is stored, but the schedule goes on, so the plan
+  # projects the rest of its range from it.
+  test "the paycheck view plans ahead of a lone paycheck landing today" do
     series = @family.recurring_transactions.create!(
       name: "Paycheck", account: accounts(:depository), amount: -1840, currency: "USD",
       bill_type: "income", expected_day_of_month: Date.current.day, anchor_date: Date.current,
@@ -1231,11 +1231,13 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
       status: "active", manual: true
     )
     series.recurring_occurrences.where("due_on > ?", Date.current).delete_all
+    create_bill(name: "Water", amount: 80)
 
     get bills_url(view: "paycheck")
 
     assert_response :success
-    assert_match I18n.t("bills.paycheck.empty.title"), response.body
+    assert_no_match I18n.t("bills.paycheck.empty.title"), response.body
+    assert_select "[data-paycheck-income]", minimum: 2
   end
 
   # With no plan there is no paycheck and no period, so the chips would open a
@@ -1484,15 +1486,16 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     get bills_url(view: "paycheck")
 
     assert_response :success
-    bars = css_select("section div.flex[role=img]")
-    assert_equal 2, bars.size
+    # Short periods key their bar differently; the next test covers those.
+    bars = css_select("section div.flex[role=img]").reject { |bar| bar.at_css("div.bg-destructive") }
+    assert_not_empty bars
 
     bars.each do |bar|
       segment_colours = bar.css("div").map { |segment| segment["class"] }
       swatch_colours = bar.ancestors("section").first.css("[data-paycheck-legend-swatch]").map { |swatch| swatch["class"][/bg-\S+/] }
       assert_equal segment_colours, swatch_colours
     end
-    assert_equal %w[bg-inverse bg-subdued bg-success], bars.first.css("div").map { |segment| segment["class"] }
+    assert_equal %w[bg-inverse bg-success], bars.first.css("div").map { |segment| segment["class"] }
   end
 
   # A short period's bar splits into what the paycheck covers and what it is

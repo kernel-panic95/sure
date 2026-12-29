@@ -58,11 +58,21 @@
       <%= render "bills/paycheck_bridge", period: bridge_note, currency: currency %>
     <% end %>
 
+    <div class="flex justify-end">
+      <%= render DS::SegmentedControl.new(aria_label: t(".layout.aria_label"), class: "bg-surface-inset") do |control| %>
+        <% BillsController::INCOME_PLAN_LAYOUTS.each do |layout| %>
+          <% control.with_segment(t(".layout.#{layout}"), active: @plan_layout == layout, href: bills_path(view: "paycheck", layout: layout)) %>
+        <% end %>
+      <% end %>
+    </div>
+
     <div class="bg-container rounded-xl shadow-border-xs">
       <% periods.each_with_index do |period, index| %>
         <%= render "bills/paycheck_period",
               period: period,
               currency: currency,
+              compact: @plan_layout == "compact",
+              open: index.zero? && @plan_layout != "closed",
               first: index.zero?,
               last: index == periods.size - 1 %>
       <% end %>

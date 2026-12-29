@@ -11,10 +11,14 @@ class RecurringTransaction
     Item = Data.define(:occurrence, :share, :remaining_total, :due_in_period)
 
     Period = Data.define(
-      :starts_on, :ends_on, :income, :income_sources, :items,
+      :starts_on, :ends_on, :income, :income_sources, :income_occurrences, :items,
       :due_total, :reserved_total, :obligation_total, :remaining, :leading, :final,
       :cash_on_hand
     ) do
+      def initialize(income_occurrences: [], **attributes)
+        super(income_occurrences: income_occurrences, **attributes)
+      end
+
       # The window between today and the next payday: nothing arrives in it, so
       # what it needs must come from cash already in hand.
       def bridge?
@@ -101,6 +105,7 @@ class RecurringTransaction
           ends_on: period[:ends_on],
           income: period[:income],
           income_sources: period[:income_sources],
+          income_occurrences: period[:income_occurrences],
           items: period[:items].sort_by { |item| -item.share },
           due_total: due_total,
           reserved_total: reserved_total,
@@ -171,6 +176,7 @@ class RecurringTransaction
             ends_on: next_start - 1,
             income: arrivals.sum { |occurrence| to_family_currency(occurrence.resolved_expected_amount_money) },
             income_sources: arrivals.map { |occurrence| occurrence.recurring_transaction.display_name }.uniq,
+            income_occurrences: arrivals,
             items: [],
             leading: index.zero?,
             final: false

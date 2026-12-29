@@ -96,6 +96,15 @@ class RecurringOccurrence < ApplicationRecord
   end
 
   # Whether the user set an amount for this date alone.
+  # How an adjustment compares with the plan, from the family's side: paying
+  # less is good for a bill, receiving more is good for income.
+  def adjustment_tone
+    return :neutral unless adjusted? && override_amount != planned_amount
+
+    over = override_amount > planned_amount
+    over == recurring_transaction.typed_income? ? :success : :error
+  end
+
   def adjusted?
     override_amount.present?
   end

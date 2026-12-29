@@ -3,6 +3,11 @@
 # amount override, skip/snooze, payments via allocations); the rest inherits
 # from the series.
 #
+# Three amounts are kept apart so plans can be compared with what happened:
+# planned (the series' amount, pinned in expected_amount once the row is paid,
+# closed or repriced), expected (override_amount when the user set one for this
+# date, otherwise planned) and actual (the confirmed allocations).
+#
 # Stored status is minimal -- scheduled, plus the terminal paid / skipped /
 # missed. Upcoming, due, overdue and partially paid all derive from dates and
 # allocation sums, so they cannot drift stale. `missed` is only ever set by the
@@ -23,12 +28,14 @@ class RecurringOccurrence < ApplicationRecord
   has_many :allocations, class_name: "RecurringAllocation",
            foreign_key: :recurring_occurrence_id, dependent: :destroy, inverse_of: :recurring_occurrence
 
-  monetize :expected_amount, allow_nil: true
+  monetize :expected_amount, :override_amount, allow_nil: true
 
   enum :status, { scheduled: "scheduled", paid: "paid", skipped: "skipped", missed: "missed" }
 
   validates :original_due_on, :due_on, :currency, presence: true
-  validates :expected_amount, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :expected_amount, :override_amount, numericality: { greater_than_or_equal_to: 0 }, allow_nil: true
+  validates :override_note, length: { maximum: 255 }
+  validate :override_changes_only_while_scheduled, on: :update
 
   scope :open_status, -> { where(status: :scheduled) }
   scope :closed, -> { where.not(status: :scheduled) }
@@ -88,11 +95,31 @@ class RecurringOccurrence < ApplicationRecord
     end
   end
 
-  # The amount this occurrence expects, resolving NULL through the series'
+  # Whether the user set an amount for this date alone.
+  # How an adjustment compares with the plan, from the family's side: paying
+  # less is good for a bill, receiving more is good for income.
+  def adjustment_tone
+    return :neutral unless adjusted? && override_amount != planned_amount
+
+    over = override_amount > planned_amount
+    over == recurring_transaction.typed_income? ? :success : :error
+  end
+
+  def adjusted?
+    override_amount.present?
+  end
+
+  # What this date is expected to cost: the user's override, else the plan.
+  def resolved_expected_amount(series_amount: nil)
+    override_amount.presence || planned_amount(series_amount: series_amount)
+  end
+
+  # The series' own figure for this date, unaffected by an override. NULL
+  # expected_amount resolves through the series'
   # amount strategy, which is what lets a price edit update every open
   # occurrence with no sweep. `series_amount` overrides what the series says it
   # costs now, so a price change can pin what a row claimed before the edit.
-  def resolved_expected_amount(series_amount: nil)
+  def planned_amount(series_amount: nil)
     return expected_amount if expected_amount.present?
 
     series = recurring_transaction
@@ -110,6 +137,10 @@ class RecurringOccurrence < ApplicationRecord
 
   def resolved_expected_amount_money
     Money.new(resolved_expected_amount, currency)
+  end
+
+  def planned_amount_money
+    Money.new(planned_amount, currency)
   end
 
   # effective_due_on as SQL, for queries that select by it. GREATEST skips a
@@ -199,14 +230,14 @@ class RecurringOccurrence < ApplicationRecord
     recurring_transaction.active? && derived_state == :due
   end
 
-  # --- Lifecycle actions. Closing freezes the resolved amount so the row is
-  # self-contained history; reopening keeps that value as an explicit override
-  # rather than un-freezing it. ---
+  # --- Lifecycle actions. Closing pins the planned amount so the row is
+  # self-contained history; reopening keeps that value rather than un-pinning
+  # it. An override stays in its own column throughout. ---
 
   def close!(new_status, source:)
     update!(
       status: new_status,
-      expected_amount: resolved_expected_amount,
+      expected_amount: planned_amount,
       closed_at: Time.current,
       closed_source: source
     )
@@ -228,11 +259,22 @@ class RecurringOccurrence < ApplicationRecord
     update!(snoozed_until: until_date)
   end
 
-  def override_amount!(amount)
-    update!(expected_amount: amount.presence)
+  # Sets the amount for this date alone; a blank amount goes back to the plan.
+  # Payments already made are re-judged against the new figure.
+  def override_amount!(amount, note: nil)
+    with_lock do
+      update!(override_amount: amount.presence, override_note: (note.presence if amount.present?))
+    end
+    RecurringTransaction::Allocator.new(self).refresh_close_state!
   end
 
   private
+    def override_changes_only_while_scheduled
+      return if scheduled? || !(override_amount_changed? || override_note_changed?)
+
+      errors.add(:override_amount, :closed)
+    end
+
     def overpaid_threshold
       band = resolved_expected_amount * (recurring_transaction.effective_amount_tolerance_pct / BigDecimal("100"))
       [ band, CLOSE_EPSILON ].max
@@ -246,7 +288,8 @@ class RecurringOccurrence < ApplicationRecord
       recurring_transaction.overdue_grace_days || DEFAULT_GRACE_DAYS
     end
 
-    # What the last settled cycle actually cost. `expected_amount` on a closed
+    # What the last settled, unadjusted cycle actually cost: an adjusted date
+    # is a one-off and says nothing about the next one. `expected_amount` on a closed
     # row is the frozen estimate, so reading it would re-propose the guess and
     # strategy could never converge on a variable bill's real amount.
     # Memoized: every amount label on a row asks this same question.
@@ -256,6 +299,7 @@ class RecurringOccurrence < ApplicationRecord
       @last_paid_total = begin
         previous = recurring_transaction.recurring_occurrences
                                         .paid
+                                        .where(override_amount: nil)
                                         .where("due_on < ?", due_on)
                                         .order(due_on: :desc)
                                         .first

@@ -493,7 +493,7 @@ module BillsHelper
   # An amount whose expectation is derived (average strategy, or an observed
   # variance band) is shown as approximate; a fixed declared amount never is.
   def occurrence_amount_estimated?(occurrence)
-    return false if occurrence.expected_amount.present?
+    return false if occurrence.adjusted? || occurrence.expected_amount.present?
 
     series = occurrence.recurring_transaction
     !series.amount_fixed? || series.has_amount_variance?

@@ -471,11 +471,50 @@ class RecurringOccurrencesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "override amount sets and clears the per-occurrence expectation" do
-    patch override_amount_recurring_occurrence_url(@occurrence, amount: "42.50")
-    assert_equal 42.50, @occurrence.reload.expected_amount
+    patch override_amount_recurring_occurrence_url(@occurrence), params: { amount: "42.50", note: "holiday spending" }
+    assert_equal 42.50, @occurrence.reload.override_amount
+    assert_equal "holiday spending", @occurrence.override_note
+    assert_nil @occurrence.expected_amount
 
-    patch override_amount_recurring_occurrence_url(@occurrence, amount: "")
-    assert_nil @occurrence.reload.expected_amount
+    patch override_amount_recurring_occurrence_url(@occurrence)
+    assert_nil @occurrence.reload.override_amount
+    assert_nil @occurrence.override_note
+  end
+
+  test "override returns to the page it was made from" do
+    calendar = bills_url(view: "calendar")
+
+    patch override_amount_recurring_occurrence_url(@occurrence), params: { amount: "20" },
+          headers: { "HTTP_REFERER" => calendar }
+
+    assert_redirected_to calendar
+  end
+
+  test "a negative override is refused" do
+    patch override_amount_recurring_occurrence_url(@occurrence), params: { amount: "-1" }
+
+    assert_nil @occurrence.reload.override_amount
+    assert flash[:alert].present?
+  end
+
+  test "adjusting a date without a row yet creates it" do
+    date = @series.schedule.occurrences_between(Date.current + 120, Date.current + 200).first
+
+    assert_difference -> { @series.recurring_occurrences.count }, 1 do
+      post recurring_transaction_occurrence_override_url(@series, due_on: date.iso8601), params: { amount: "42" }
+    end
+
+    assert_equal 42, @series.recurring_occurrences.find_by!(due_on: date).override_amount
+  end
+
+  test "an off-schedule date cannot be adjusted into existence" do
+    date = @series.schedule.occurrences_between(Date.current + 120, Date.current + 200).first
+
+    assert_no_difference -> { RecurringOccurrence.count } do
+      post recurring_transaction_occurrence_override_url(@series, due_on: (date + 1).iso8601), params: { amount: "42" }
+    end
+
+    assert_response :not_found
   end
 
   test "another family's occurrence is unreachable" do
@@ -712,7 +751,7 @@ class RecurringOccurrencesControllerTest < ActionDispatch::IntegrationTest
 
     patch override_amount_recurring_occurrence_url(occurrence, amount: "1")
     assert_response :not_found
-    assert_nil occurrence.reload.expected_amount
+    assert_nil occurrence.reload.override_amount
 
     get recurring_occurrence_url(occurrence), headers: { "Turbo-Frame" => "drawer" }
     assert_response :success, "reading the shared bill stays allowed"

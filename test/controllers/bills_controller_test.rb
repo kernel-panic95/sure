@@ -3,7 +3,7 @@ require "test_helper"
 class BillsControllerTest < ActionDispatch::IntegrationTest
   # A bill row's drawer link. The scope leaves out Next up, whose items open
   # the same drawer URL from outside the lists.
-  BILL_ROW_LINK = "[class~='@container'] a[data-turbo-frame=drawer][href*='display=drawer']".freeze
+  BILL_ROW_LINK = "[class~='@container'] a[data-turbo-frame=drawer][href^='/recurring_occurrences/']".freeze
 
   teardown do
     travel_back
@@ -255,7 +255,7 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     [ later, paused ].each do |series|
       occurrence = series.recurring_occurrences.open_status.order(:due_on).first
       assert_select "a[href=?] div[class~='@lg:block']",
-        bill_path(series, display: "drawer", occurrence: occurrence.id),
+        recurring_occurrence_path(occurrence),
         text: /#{Regexp.escape(I18n.l(occurrence.due_on, format: :short))}/
     end
   end
@@ -273,7 +273,7 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     get bills_url
 
     assert_response :success
-    assert_select "a[href=?]", bill_path(bill, display: "drawer", occurrence: occurrence.id) do |links|
+    assert_select "a[href=?]", recurring_occurrence_path(occurrence) do |links|
       assert_select links.first, "p.text-xs", text: /#{I18n.t("bills.attention.paused")}/
       assert_select links.first, "div.text-secondary[class~='@lg:block']"
       assert_select links.first, ".text-destructive", count: 0
@@ -400,7 +400,7 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal [ "Next month rent", "Snoozed gym" ], @controller.view_assigns["later"].map { |o| o.recurring_transaction.name }
     assert_select "a[href=?] div[class~='@lg:block']",
-      bill_path(snoozed, display: "drawer", occurrence: occurrence.id),
+      recurring_occurrence_path(occurrence),
       text: /#{Regexp.escape(I18n.l(next_month + 12, format: :short))}/
   end
 
@@ -561,7 +561,7 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     assert_select "div[class~='@lg:block']", text: date
     occurrence = series.recurring_occurrences.find_by!(due_on: due)
     assert_select "a[data-turbo-frame=drawer][href=?] p",
-      bill_path(series, display: "drawer", occurrence: occurrence.id), text: date
+      recurring_occurrence_path(occurrence), text: date
   end
 
   # The summary answers one question in order: where am I this month, what is
@@ -600,7 +600,7 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     # Next-up items and the calendar link carry the DS focus ring, and the
     # items no longer bleed past the strip that clips them on phones.
     assert_select "a.focus-ring", text: I18n.t("bills.month_pulse.view_calendar")
-    assert_select "a.w-36[href^='/bills/']", text: /Amazon Prime/ do |links|
+    assert_select "a.w-36[href^='/recurring_occurrences/']", text: /Amazon Prime/ do |links|
       links.each do |link|
         classes = link["class"].split
         assert_includes classes, "focus-ring"
@@ -1606,7 +1606,7 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     assert_no_match I18n.t("bills.paycheck.reserved_ahead"), response.body
   end
 
-  test "an overview row opens its bill in the drawer, for that row's cycle" do
+  test "an overview row opens its own date in the drawer" do
     # Overdue, because Next up lists nothing past due: the row is the only
     # link to this cycle.
     overdue_day = 6.days.ago.to_date
@@ -1617,7 +1617,7 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     get bills_url
 
     assert_response :success
-    assert_select "a[data-turbo-frame=drawer][href=?]", bill_path(bill, display: "drawer", occurrence: occurrence.id), count: 1
+    assert_select "a[data-clickable-row-target=link][href=?]", recurring_occurrence_path(occurrence), count: 1
   end
 
   # Next up used to go to the bill's page, because opening the expansion of a
@@ -1630,8 +1630,8 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     get bills_url
 
     assert_response :success
-    assert_select "a[data-turbo-frame=drawer][href=?]", bill_path(bill, display: "drawer", occurrence: occurrence.id),
-      { count: 2 }, "the row and its Next up item"
+    assert_select "a[data-clickable-row-target=link][href=?]", recurring_occurrence_path(occurrence), count: 1
+    assert_select "a.w-36[data-turbo-frame=drawer][href=?]", recurring_occurrence_path(occurrence), count: 1
   end
 
   # A bill opens over the list, the way a transaction or a budget category
@@ -1648,7 +1648,7 @@ class BillsControllerTest < ActionDispatch::IntegrationTest
     get_bill_drawer(bill)
 
     assert_response :success
-    assert_select "turbo-frame#drawer dialog h2", text: "Rent"
+    assert_select "turbo-frame#drawer dialog h2", text: "Rent · #{RecurringTransaction::FrequencyPreset.label(bill)}"
     assert_no_match(/<html/, response.body, "the drawer renders frame-only, no layout")
 
     # The drawer answers "what is going on with this bill" up front. Its

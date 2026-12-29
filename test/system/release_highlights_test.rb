@@ -60,7 +60,7 @@ class ReleaseHighlightsSystemTest < ApplicationSystemTestCase
     )
 
     visit bills_url
-    first("a[data-turbo-frame='drawer'][href^='#{bill_path(bill)}']").click
+    first("a[data-turbo-frame='drawer']", text: "City Water").click
 
     assert_selector "dialog[open]", text: "City Water"
     assert_no_selector "dialog[open]", text: "Hotfix release notes"

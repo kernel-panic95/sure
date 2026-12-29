@@ -59,6 +59,7 @@ en:
       ytd: Paid this year
       last_account: Last account used
       upcoming: Coming up
+      adjust: Adjust
       manual_payment: Manual payment
       history: History
       payment_count:
@@ -92,6 +93,9 @@ en:
     summary:
       remaining: "%{amount} remaining"
       paid_headline: "%{amount} paid"
+      view_this_month: View this month
+    drawer:
+      title: "%{name} · %{frequency}"
     add_bill: Add bill
     manage: View
     find_payment: Find payment

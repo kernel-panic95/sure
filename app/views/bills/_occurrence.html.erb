@@ -21,10 +21,9 @@
       outside it, so there are no anchors inside anchors. The link has no
       padding of its own, so its ring is pushed out into the row's: clear of
       the date and the amount, and still inside the row. %>
-  <%# Names the cycle it was opened from. Without it the drawer falls back to
-      the series' current occurrence, so opening a settled row described the
-      NEXT one and reported it unpaid. %>
-  <%= link_to bill_path(series, display: "drawer", occurrence: occurrence.id),
+  <%# A row is one date, so it opens that date; the drawer links on to the
+      bill. %>
+  <%= link_to recurring_occurrence_path(occurrence),
         data: { turbo_frame: "drawer", turbo_prefetch: false, clickable_row_target: "link" },
         class: "flex items-center gap-3 @lg:gap-4 min-w-0 flex-1 rounded-lg focus-ring outline-offset-4" do %>
     <%# A date rail, and only a date. It used to print "Overdue" beside a
@@ -42,9 +41,12 @@
     <%= render "bills/series_avatar", series: series %>
 
     <div class="min-w-0 flex-1">
-      <p class="<%= lead_tone %> text-sm font-medium truncate hover:underline">
-        <%= series.display_name %>
-      </p>
+      <div class="flex items-center gap-1.5 min-w-0">
+        <p class="<%= lead_tone %> text-sm font-medium truncate hover:underline">
+          <%= series.display_name %>
+        </p>
+        <%= render "recurring_occurrences/adjusted_pill", occurrence: occurrence %>
+      </div>
       <%# Says WHY this row needs a look, when it does, among the bill's other
           facts. The schedule is always on it, which is also what tells
           subscription tiers with one name and one amount apart. %>

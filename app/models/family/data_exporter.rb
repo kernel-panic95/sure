@@ -755,6 +755,8 @@ class Family::DataExporter
         due_on: occurrence.due_on,
         currency: occurrence.currency,
         expected_amount: occurrence.expected_amount,
+        override_amount: occurrence.override_amount,
+        override_note: occurrence.override_note,
         status: occurrence.status,
         snoozed_until: occurrence.snoozed_until,
         closed_at: occurrence.closed_at,

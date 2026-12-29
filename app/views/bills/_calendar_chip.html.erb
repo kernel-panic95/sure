@@ -24,5 +24,6 @@
       class: "block rounded px-1.5 py-0.5 text-xs truncate hover:opacity-80 #{chip_classes}",
       title: series.display_name do %>
   <span class="privacy-sensitive"><%= format_money(occurrence.resolved_expected_amount_money) %></span>
+  <%= render "recurring_occurrences/adjusted_pill", occurrence: occurrence %>
   <%= series.display_name %>
 <% end %>

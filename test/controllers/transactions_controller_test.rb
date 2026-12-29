@@ -74,7 +74,7 @@ class TransactionsControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_match "Watson Property", response.body
-    assert_match bill_path(series), response.body, "the bill must be reachable from the transaction"
+    assert_match recurring_occurrence_path(occurrence), response.body, "the bill's date must be reachable from the transaction"
 
     translations = {
       "transactions.show.create_bill" => "Rechnung hinzufügen",

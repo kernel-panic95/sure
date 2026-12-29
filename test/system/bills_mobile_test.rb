@@ -238,7 +238,7 @@ class BillsMobileTest < ApplicationSystemTestCase
 
   # A row's verb needs @lg of list to sit beside the bill's name. Below it the
   # subline says why the row matters, and the drawer spells the verb out.
-  test "a phone row carries no verb, and tapping it opens the drawer with one" do
+  test "a phone row carries no verb, and tapping it opens the drawer with its actions" do
     [ [ "CITY WATER", nil ], [ "COMCAST", "https://pay.example.com" ] ].each do |name, payment_url|
       @family.recurring_transactions.create!(
         name: name, account: accounts(:depository), amount: 80, currency: "USD",
@@ -254,14 +254,14 @@ class BillsMobileTest < ApplicationSystemTestCase
     assert_no_selector "a[href='https://pay.example.com']"
 
     find("a[data-turbo-frame='drawer']", text: "CITY WATER", match: :first).click
-    within("dialog[open]") { assert_link I18n.t("bills.find_payment") }
+    within("dialog[open]") { assert_link I18n.t("recurring_occurrences.show.mark_paid") }
   end
 
   private
     def assert_bill_row_padding(expected)
-      assert_selector "[data-controller~='clickable-row'] a[data-clickable-row-target='link'][href*='display=drawer']"
+      assert_selector "[data-controller~='clickable-row'] a[data-clickable-row-target='link'][href^='/recurring_occurrences/']"
       paddings = page.evaluate_script(<<~JS)
-        [...document.querySelectorAll("a[data-clickable-row-target='link'][href*='display=drawer']")].map((link) => {
+        [...document.querySelectorAll("a[data-clickable-row-target='link'][href^='/recurring_occurrences/']")].map((link) => {
           const row = link.closest("[data-controller~='clickable-row']");
           const style = getComputedStyle(row);
           return [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft].map(parseFloat);

@@ -17,7 +17,8 @@ class BillDrawerTest < ApplicationSystemTestCase
       next_expected_date: due, status: "active"
     )
     overdue = bill.recurring_occurrences.detect(&:overdue?)
-    @row_link = "a[data-turbo-frame='drawer'][href='#{bill_path(bill, display: "drawer", occurrence: overdue.id)}']"
+    @row_link = "a[data-turbo-frame='drawer'][href='#{recurring_occurrence_path(overdue)}']"
+    @bill_link = "a[data-turbo-frame='drawer'][href='#{bill_path(bill)}']"
     @find_payment_link = "a[data-turbo-frame='drawer'][href='#{recurring_occurrence_path(overdue)}']"
   end
 
@@ -79,7 +80,7 @@ class BillDrawerTest < ApplicationSystemTestCase
     page.current_window.resize_to(1440, 1400)
     visit bills_url
 
-    find(@find_payment_link).click
+    find(@find_payment_link, text: I18n.t("bills.find_payment")).click
     within("dialog[open]") { click_on I18n.t("recurring_occurrences.show.view_bill") }
     within("dialog[open]") do
       assert_selector "h2", text: "City Water"
@@ -101,9 +102,9 @@ class BillDrawerTest < ApplicationSystemTestCase
   # Find payment swaps the bill's drawer for the payment drawer inside the same
   # frame, and the link that did it goes with the first one.
   test "closing the payment drawer opened from a bill's drawer returns focus to the row" do
-    visit bills_url
+    visit bills_url(view: "all")
 
-    find(@row_link).click
+    find(@bill_link, match: :first).click
     within("dialog[open]") { click_on I18n.t("bills.find_payment") }
     # Waits on a control only the payment drawer has: its "remaining" line
     # reads exactly like the bill drawer's.
@@ -111,7 +112,7 @@ class BillDrawerTest < ApplicationSystemTestCase
 
     page.send_keys(:escape)
     assert_no_selector "dialog[open]"
-    assert_selector @row_link, focused: true
+    assert_selector @bill_link, focused: true
   end
 
   # History is the bill drawer's only list of earlier cycles, and the payment
@@ -120,8 +121,8 @@ class BillDrawerTest < ApplicationSystemTestCase
   test "a settled cycle in history opens its payment drawer and can be unlinked" do
     settled = settle_past_cycle(months_ago: 2, amount: "80")
 
-    visit bills_url
-    find(@row_link).click
+    visit bills_url(view: "all")
+    find(@bill_link, match: :first).click
 
     within("dialog[open]") do
       scroll_to find("turbo-frame[src*='display=history']")

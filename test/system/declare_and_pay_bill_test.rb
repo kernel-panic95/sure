@@ -38,17 +38,14 @@ class DeclareAndPayBillTest < ApplicationSystemTestCase
 
     assert_text "Watson Property"
 
-    # Scan, then inspect: the row itself opens the bill's drawer. It is due in
+    # The row is one date, so it opens that date's payment drawer. It is due in
     # ten days, so the row carries no call to action -- there is nothing to
-    # chase yet -- and the verb lives in the drawer, spelled out.
+    # chase yet -- and the actions live in the drawer, spelled out.
     #
     # Targeted by name: the index materializes the fixture family's series on
     # first visit now, so "first row" is no longer this bill. Its Next up item
     # may come first, and opens the same drawer.
     find("a[data-turbo-frame='drawer']", text: "Watson Property", match: :first).click
-    within("dialog[open]") do
-      click_on I18n.t("bills.find_payment")
-    end
 
     # Act: the payment drawer leads with what is owed. Its "remaining" line
     # reads exactly like the bill drawer's, so wait on its own control first.
@@ -78,10 +75,9 @@ class DeclareAndPayBillTest < ApplicationSystemTestCase
     end
 
     # Journey C picks up exactly where that leaves off. The bill is still ten
-    # days out, so its row stays quiet; the drawer's verb has become Add
-    # payment, and the rest is settled from there.
+    # days out, so its row stays quiet; its date's drawer still takes the
+    # rest.
     find("a[data-turbo-frame='drawer']", text: "Watson Property", match: :first).click
-    within("dialog[open]") { click_on I18n.t("bills.add_payment") }
     within("dialog[open]") { assert_link I18n.t("recurring_occurrences.show.mark_paid") }
     assert_text I18n.t("recurring_occurrences.show.remaining", amount: "$1,612.50")
 

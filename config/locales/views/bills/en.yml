@@ -59,6 +59,7 @@ en:
       ytd: Paid this year
       last_account: Last account used
       upcoming: Coming up
+      adjust: Adjust
       manual_payment: Manual payment
       history: History
       payment_count:

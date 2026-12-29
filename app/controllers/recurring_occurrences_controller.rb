@@ -1,10 +1,11 @@
 class RecurringOccurrencesController < ApplicationController
   include RecurringFeatureGuardable
+  include StreamExtensions
 
   layout "settings"
 
   before_action :ensure_recurring_enabled
-  before_action :set_occurrence
+  before_action :set_occurrence, except: :create_override
   before_action :ensure_series_writable, only: %i[mark_paid skip reopen snooze override_amount]
 
   # The dialog is delivered into the shared <turbo-frame id="modal"> (see
@@ -52,9 +53,21 @@ class RecurringOccurrencesController < ApplicationController
     redirect_after_action t(".invalid_date"), alert: true
   end
 
+  # Stays on the page the user adjusted from, so a calendar month or an open
+  # bill is still there afterwards. A blank amount resets to the plan.
   def override_amount
-    @occurrence.override_amount!(params[:amount])
-    redirect_after_action t(".success")
+    apply_override(@occurrence)
+  end
+
+  def create_override
+    series = Current.family.recurring_transactions.accessible_by(Current.user).find(params[:recurring_transaction_id])
+    ensure_series_writable(series)
+
+    date = Date.iso8601(params.require(:due_on))
+    RecurringTransaction::OccurrenceGenerator.new(series).backfill!(from: date, through: date)
+    apply_override(series.recurring_occurrences.find_by!(due_on: date))
+  rescue Date::Error
+    redirect_back_after t("recurring_occurrences.override_amount.invalid_date"), alert: true
   end
 
   private
@@ -68,12 +81,27 @@ class RecurringOccurrencesController < ApplicationController
     # Reading a shared bill is fine; changing its payment state is not. Sharing
     # is per account, so a read-only account share must not mutate. Accountless
     # series carry no account gate.
-    def ensure_series_writable
-      series = @occurrence.recurring_transaction
+    def ensure_series_writable(series = @occurrence.recurring_transaction)
       return if series.account_id.nil?
       return if Account.writable_by(Current.user).where(id: series.account_id).exists?
 
       raise ActiveRecord::RecordNotFound
+    end
+
+    def apply_override(occurrence)
+      occurrence.override_amount!(params[:amount], note: params[:note])
+      redirect_back_after t(params[:amount].present? ? "recurring_occurrences.override_amount.success" : "recurring_occurrences.override_amount.reset")
+    rescue ActiveRecord::RecordInvalid => e
+      redirect_back_after e.record.errors.full_messages.to_sentence, alert: true
+    end
+
+    def redirect_back_after(message, alert: false)
+      options = alert ? { alert: message } : { notice: message }
+
+      respond_to do |format|
+        format.html { redirect_back_or_to bills_path, **options }
+        format.turbo_stream { stream_redirect_back_or_to bills_path, **options }
+      end
     end
 
     def allocator

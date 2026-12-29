@@ -1,0 +1,4 @@
+<%# locals: (occurrence:) %>
+<% if occurrence.adjusted? %>
+  <%= render DS::Pill.new(label: t("recurring_occurrences.adjusted"), tone: :info, marker: false, title: occurrence.override_note) %>
+<% end %>

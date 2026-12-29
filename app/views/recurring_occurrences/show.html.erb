@@ -28,10 +28,16 @@
   <% end %>
 
   <% dialog.with_body do %>
-    <div class="space-y-4">
+    <div class="space-y-4" data-controller="inline-edit">
+      <% if @occurrence.scheduled? %>
+        <div data-inline-edit-target="form" hidden>
+          <%= render "recurring_occurrences/amount_form", occurrence: @occurrence %>
+        </div>
+      <% end %>
+
       <%# What is owed leads, because it is the number the next decision turns
           on. Progress reports; it does not prompt. %>
-      <div class="flex items-center gap-4">
+      <div class="flex items-center gap-4" data-inline-edit-target="display">
         <div class="min-w-0 space-y-0.5">
           <p class="text-2xl font-medium text-primary privacy-sensitive">
             <% if @occurrence.paid? %>
@@ -50,6 +56,28 @@
               &middot; <%= t(".overpaid") %>
             <% end %>
           </p>
+          <% if @occurrence.adjusted? %>
+            <div class="flex flex-wrap items-center gap-2 pt-1">
+              <%= render "recurring_occurrences/adjusted_pill", occurrence: @occurrence %>
+              <p class="text-sm text-secondary privacy-sensitive">
+                <%= t(".planned_and_adjusted", planned: format_money(@occurrence.planned_amount_money), expected: format_money(expected)) %>
+                <% if paid.positive? %>
+                  &middot; <%= t(".actual", amount: format_money(paid)) %>
+                <% end %>
+              </p>
+              <% if @occurrence.scheduled? %>
+                <%= render DS::Button.new(text: t(".reset"), variant: "ghost", size: "sm",
+                      href: override_amount_recurring_occurrence_path(@occurrence), method: :patch) %>
+              <% end %>
+            </div>
+            <% if @occurrence.override_note.present? %>
+              <p class="text-sm text-secondary"><%= @occurrence.override_note %></p>
+            <% end %>
+          <% elsif paid.positive? && paid != @occurrence.planned_amount_money %>
+            <p class="text-sm text-secondary privacy-sensitive">
+              <%= t(".planned", amount: format_money(@occurrence.planned_amount_money)) %> &middot; <%= t(".actual", amount: format_money(paid)) %>
+            </p>
+          <% end %>
         </div>
         <div class="ml-auto shrink-0">
           <%= render DS::ProgressRing.new(
@@ -276,8 +304,12 @@
         <% if @occurrence.scheduled? %>
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <%= render DS::Link.new(text: t(".mark_paid"), variant: "secondary",
-                    href: mark_paid_recurring_occurrence_path(@occurrence), method: :post) %>
+              <div class="flex flex-wrap items-center gap-2">
+                <%= render DS::Link.new(text: t(".mark_paid"), variant: "secondary",
+                      href: mark_paid_recurring_occurrence_path(@occurrence), method: :post) %>
+                <%= render DS::Button.new(text: t(".adjust"), variant: "primary", type: "button",
+                      data: { action: "inline-edit#edit" }) %>
+              </div>
               <p class="text-xs text-secondary pt-1"><%= t(".mark_paid_hint") %></p>
             </div>
 

@@ -165,7 +165,7 @@ class BillsController < ApplicationController
     # and the per-year totals run only once it is scrolled to.
     if params[:display] == "history"
       @history = @series.recurring_occurrences.closed.order(due_on: :desc).limit(12).includes(allocations: :entry)
-      @upcoming = @series.schedule.occurrences_between(Date.current + 1, Date.current + 400).first(3)
+      @upcoming = upcoming_occurrences
       @analytics = paid_analytics
       load_deep_extras
       render :history, layout: false
@@ -202,6 +202,24 @@ class BillsController < ApplicationController
   private
     # The plan plus the income facts the page states alongside it. One planner
     # instance answers both, so the income list and the periods always agree.
+    UPCOMING_SHOWN = 6
+
+    # The next dates of the open bill: stored rows where the schedule has been
+    # materialized, unsaved ones beyond that. Nothing is written by reading.
+    def upcoming_occurrences
+      stored = @series.recurring_occurrences.where("due_on >= ?", Date.current).order(:due_on).to_a
+      pairs = @series.schedule.occurrence_pairs_between(Date.current, Date.current + 800)
+      taken = stored.map(&:original_due_on).to_set
+      planned = pairs.reject { |pair| taken.include?(pair.original_due_on) || (stored.any? && pair.due_on <= stored.last.due_on) }
+                     .first(UPCOMING_SHOWN)
+                     .map do |pair|
+        RecurringOccurrence.new(recurring_transaction: @series, family: Current.family, currency: @series.currency,
+                                original_due_on: pair.original_due_on, due_on: pair.due_on)
+      end
+
+      (stored.select(&:scheduled?) + planned).first(UPCOMING_SHOWN)
+    end
+
     def load_paycheck_plan
       planner = RecurringTransaction::PaycheckPlanner.new(Current.family, user: Current.user)
       # An empty plan (no periods to spread anything across) renders as no plan.

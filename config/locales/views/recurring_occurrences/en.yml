@@ -1,12 +1,24 @@
 ---
 en:
   recurring_occurrences:
+    adjusted: Adjusted
+    amount_form:
+      amount_label: Amount for this date
+      note_label: Note (optional)
+      note_placeholder: e.g. holiday spending
+      save: Save
+      cancel: Cancel
     history_status:
       paid: Paid
       skipped: Skipped
       missed: Missed
       scheduled: Open
     show:
+      adjust: Adjust amount
+      reset: Reset to planned amount
+      planned: "Planned %{amount}"
+      planned_and_adjusted: "Planned %{planned} · Adjusted to %{expected}"
+      actual: "Paid %{amount}"
       due_on: "Due %{date}"
       paid_of: "%{paid} of %{expected} paid"
       paid_headline: "%{amount} paid"
@@ -54,3 +66,5 @@ en:
       invalid_date: That date could not be read
     override_amount:
       success: Expected amount updated
+      reset: Back to the planned amount
+      invalid_date: That date could not be read

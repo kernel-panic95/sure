@@ -93,6 +93,9 @@ en:
     summary:
       remaining: "%{amount} remaining"
       paid_headline: "%{amount} paid"
+      view_this_month: View this month
+    drawer:
+      title: "%{name} · %{frequency}"
     add_bill: Add bill
     manage: View
     find_payment: Find payment

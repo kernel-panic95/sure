@@ -66,4 +66,33 @@ class OccurrenceAdjustTest < ApplicationSystemTestCase
     assert_text I18n.t("recurring_occurrences.override_amount.success")
     assert_equal 2_500, @occurrence.reload.override_amount
   end
+
+  test "a row for a date opens that date, and the two drawers link to each other" do
+    visit bills_url
+
+    find("a[data-turbo-frame='drawer'][href='#{recurring_occurrence_path(@occurrence)}']", match: :first).click
+
+    date = I18n.l(@occurrence.effective_due_on, format: I18n.t("recurring_occurrences.show.title_date_format"))
+    within("dialog[open]") do
+      assert_selector "h2", text: "Misc spending · #{date}"
+      click_on I18n.t("recurring_occurrences.show.view_bill")
+    end
+
+    within("dialog[open]") do
+      assert_selector "h2", text: "Misc spending · #{RecurringTransaction::FrequencyPreset.label(@bill)}"
+      click_on I18n.t("bills.summary.view_this_month")
+    end
+
+    within("dialog[open]") { assert_selector "h2", text: "Misc spending · #{date}" }
+  end
+
+  test "the All bills list opens the bill" do
+    visit bills_url(view: "all")
+
+    click_on "Misc spending", match: :first
+
+    within("dialog[open]") do
+      assert_selector "h2", text: "Misc spending · #{RecurringTransaction::FrequencyPreset.label(@bill)}"
+    end
+  end
 end

@@ -69,6 +69,14 @@
   <div class="flex flex-wrap items-center gap-2 pt-1">
     <% if current_occurrence %>
       <%= render "bills/row_action", occurrence: current_occurrence, suggestion: suggestion, drawer: true %>
+      <%= render DS::Link.new(
+            text: t("bills.summary.view_this_month"),
+            icon: "calendar",
+            variant: "outline",
+            size: "md",
+            href: recurring_occurrence_path(current_occurrence),
+            frame: :drawer
+          ) %>
     <% end %>
 
     <%# Pay and Add link keep a home here, so the portal never leaves Bills

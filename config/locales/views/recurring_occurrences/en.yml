@@ -14,6 +14,8 @@ en:
       missed: Missed
       scheduled: Open
     show:
+      title: "%{name} · %{date}"
+      title_date_format: "%b %d, %Y"
       adjust: Adjust amount
       reset: Reset to planned amount
       planned: "Planned %{amount}"

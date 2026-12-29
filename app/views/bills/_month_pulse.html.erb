@@ -92,7 +92,7 @@
         <% @next_up.each do |occurrence| %>
           <% series = occurrence.recurring_transaction %>
           <%# Inset ring: on phones the scroll strip clips an outline drawn outside the item. %>
-          <%= link_to bill_path(series, display: "drawer", occurrence: occurrence.id),
+          <%= link_to recurring_occurrence_path(occurrence),
                 data: { turbo_frame: "drawer", turbo_prefetch: false },
                 class: "shrink-0 w-36 sm:w-auto rounded-lg px-2 py-1.5 hover:bg-surface-hover focus-ring -outline-offset-2" do %>
             <p class="text-xs text-secondary truncate">

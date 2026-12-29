@@ -16,8 +16,8 @@
   <% dialog.with_header(custom_header: true) do %>
     <div class="flex items-start justify-between gap-3">
       <div class="min-w-0">
-        <h2 id="<%= dialog.title_id %>" class="text-lg font-medium text-primary truncate">
-          <%= series.display_name %>
+        <h2 id="<%= dialog.title_id %>" class="text-lg font-medium text-primary">
+          <%= t(".title", name: series.display_name, date: l(@occurrence.effective_due_on, format: t(".title_date_format"))) %>
         </h2>
         <p class="text-sm <%= @occurrence.overdue? ? "text-destructive" : "text-secondary" %>">
           <%= occurrence_due_label(@occurrence) %>

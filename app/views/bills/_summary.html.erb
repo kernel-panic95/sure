@@ -26,6 +26,7 @@
         <span class="privacy-sensitive"><%= t("bills.partial_progress", paid: format_money(paid), expected: format_money(expected)) %></span>
         &middot; <%= occurrence_due_label(current_occurrence) %>
       </p>
+      <%= render "recurring_occurrences/adjusted_pill", occurrence: current_occurrence %>
       <%# The row shows the range only from @lg, so on a phone this is where
           an estimate says how far it can swing. %>
       <% if occurrence_amount_estimated?(current_occurrence) && series.has_amount_variance? %>

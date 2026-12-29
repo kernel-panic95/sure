@@ -1,0 +1,36 @@
+<%# locals: (occurrence:) %>
+<%# One coming date of the bill, adjustable in place. %>
+<% series = occurrence.recurring_transaction %>
+<% adjustable = occurrence.scheduled? && (occurrence.persisted? || series.active?) %>
+
+<div class="px-3 py-2" data-controller="inline-edit" data-upcoming-date="<%= occurrence.due_on.iso8601 %>">
+  <div class="flex items-center justify-between gap-3" data-inline-edit-target="display">
+    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+      <% if occurrence.persisted? %>
+        <%= link_to l(occurrence.due_on, format: :long), recurring_occurrence_path(occurrence),
+              data: { turbo_frame: :drawer, turbo_prefetch: false }, class: "text-sm text-primary hover:underline" %>
+      <% else %>
+        <span class="text-sm text-primary"><%= l(occurrence.due_on, format: :long) %></span>
+      <% end %>
+      <%= render "recurring_occurrences/adjusted_pill", occurrence: occurrence %>
+    </div>
+    <div class="flex items-center gap-2 shrink-0">
+      <span class="text-sm text-secondary privacy-sensitive"><%= format_money(occurrence.resolved_expected_amount_money) %></span>
+      <% if occurrence.adjusted? %>
+        <%= render DS::Button.new(text: t("recurring_occurrences.show.reset"), variant: "ghost", size: "sm",
+              href: override_amount_recurring_occurrence_path(occurrence), method: :patch) %>
+      <% end %>
+      <% if adjustable %>
+        <%= render DS::Button.new(text: t("bills.detail.adjust"), variant: "ghost", size: "sm", type: "button",
+              data: { action: "inline-edit#edit" }) %>
+      <% end %>
+    </div>
+  </div>
+
+  <% if adjustable %>
+    <div data-inline-edit-target="form" hidden class="space-y-1">
+      <p class="text-sm text-primary"><%= l(occurrence.due_on, format: :long) %></p>
+      <%= render "recurring_occurrences/amount_form", occurrence: occurrence %>
+    </div>
+  <% end %>
+</div>

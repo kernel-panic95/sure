@@ -143,13 +143,8 @@
   <% if upcoming.any? %>
     <%= render DS::Disclosure.new(title: t("bills.detail.upcoming")) do %>
       <div class="bg-container-inset rounded-lg divide-y divide-subdued">
-        <% upcoming.each do |date| %>
-          <div class="flex items-center justify-between px-3 py-2">
-            <p class="text-sm text-primary"><%= l(date, format: :long) %></p>
-            <p class="text-sm text-secondary privacy-sensitive">
-              ~<%= format_money(Money.new(series.amount.abs, series.currency)) %>
-            </p>
-          </div>
+        <% upcoming.each do |occurrence| %>
+          <%= render "bills/upcoming_occurrence", occurrence: occurrence %>
         <% end %>
       </div>
     <% end %>
@@ -168,7 +163,10 @@
                 data: { turbo_frame: :drawer, turbo_prefetch: false },
                 class: "flex items-center justify-between gap-3 px-3 py-2 hover:bg-surface-hover focus-ring -outline-offset-2" do %>
             <div class="min-w-0">
-              <p class="text-sm text-primary"><%= l(occurrence.due_on, format: :long) %></p>
+              <p class="flex items-center gap-1.5 text-sm text-primary">
+                <%= l(occurrence.due_on, format: :long) %>
+                <%= render "recurring_occurrences/adjusted_pill", occurrence: occurrence %>
+              </p>
               <p class="text-xs text-secondary truncate">
                 <%= t("recurring_occurrences.history_status.#{occurrence.status}") %>
                 <% if payments.size > 1 %>

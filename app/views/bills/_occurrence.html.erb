@@ -42,9 +42,12 @@
     <%= render "bills/series_avatar", series: series %>
 
     <div class="min-w-0 flex-1">
-      <p class="<%= lead_tone %> text-sm font-medium truncate hover:underline">
-        <%= series.display_name %>
-      </p>
+      <div class="flex items-center gap-1.5 min-w-0">
+        <p class="<%= lead_tone %> text-sm font-medium truncate hover:underline">
+          <%= series.display_name %>
+        </p>
+        <%= render "recurring_occurrences/adjusted_pill", occurrence: occurrence %>
+      </div>
       <%# Says WHY this row needs a look, when it does, among the bill's other
           facts. The schedule is always on it, which is also what tells
           subscription tiers with one name and one amount apart. %>

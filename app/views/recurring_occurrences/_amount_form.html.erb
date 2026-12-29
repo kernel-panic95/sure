@@ -1,0 +1,31 @@
+<%# locals: (occurrence:) %>
+<%# A date not yet materialized has no row to address, so it posts to the
+    series with its date. %>
+<% url = occurrence.new_record? ?
+     recurring_transaction_occurrence_override_path(occurrence.recurring_transaction, due_on: occurrence.due_on.iso8601) :
+     override_amount_recurring_occurrence_path(occurrence) %>
+<% step = RecurringTransaction.amount_step(occurrence.currency) %>
+
+<%# The bill lists one of these per coming date, so ids are namespaced by date. %>
+<%= styled_form_with url: url, method: (occurrence.new_record? ? :post : :patch), class: "space-y-2",
+      namespace: "adjust_#{occurrence.recurring_transaction_id}_#{occurrence.due_on.iso8601}" do |form| %>
+  <%= form.money_field :amount,
+        label: t("recurring_occurrences.amount_form.amount_label"),
+        input_class: "privacy-sensitive privacy-sensitive-interactive",
+        value: occurrence.resolved_expected_amount,
+        currency_value_override: occurrence.currency,
+        disable_currency: true,
+        required: true,
+        step: step,
+        min: 0 %>
+  <%= form.text_field :note,
+        label: t("recurring_occurrences.amount_form.note_label"),
+        placeholder: t("recurring_occurrences.amount_form.note_placeholder"),
+        value: occurrence.override_note,
+        maxlength: 255 %>
+  <div class="flex items-center gap-2">
+    <%= render DS::Button.new(text: t("recurring_occurrences.amount_form.save"), variant: "primary", type: "submit") %>
+    <%= render DS::Button.new(text: t("recurring_occurrences.amount_form.cancel"), variant: "ghost", type: "button",
+          data: { action: "inline-edit#cancel" }) %>
+  </div>
+<% end %>

@@ -84,6 +84,24 @@
       <% end %>
     </div>
 
+    <% if period.income_occurrences.any? %>
+      <div>
+        <% period.income_occurrences.each do |occurrence| %>
+          <div class="flex items-baseline gap-3 py-1" data-paycheck-income>
+            <span class="w-14 shrink-0 text-xs tabular-nums text-secondary"><%= l(occurrence.due_on, format: :short) %></span>
+            <span class="min-w-0 flex-1 truncate">
+              <%= link_to occurrence.recurring_transaction.display_name, recurring_occurrence_path(occurrence),
+                    data: { turbo_frame: :drawer, turbo_prefetch: false }, class: "text-sm text-primary hover:underline" %>
+              <%= render "recurring_occurrences/adjusted_pill", occurrence: occurrence %>
+            </span>
+            <span class="text-sm text-success privacy-sensitive shrink-0 tabular-nums">
+              <%= format_money(occurrence.resolved_expected_amount_money) %>
+            </span>
+          </div>
+        <% end %>
+      </div>
+    <% end %>
+
     <% if period.items_due.any? %>
       <div>
         <p class="text-xs text-secondary">

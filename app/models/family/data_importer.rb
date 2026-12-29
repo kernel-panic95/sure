@@ -815,6 +815,8 @@ class Family::DataImporter
           due_on: parse_import_date(data["due_on"]) || original_due_on,
           currency: data["currency"] || series.currency,
           expected_amount: data["expected_amount"]&.to_d,
+          override_amount: data["override_amount"]&.to_d,
+          override_note: data["override_note"],
           status: imported_occurrence_status(data["status"]),
           snoozed_until: parse_import_date(data["snoozed_until"]),
           closed_at: data["closed_at"].presence && Time.zone.parse(data["closed_at"].to_s),

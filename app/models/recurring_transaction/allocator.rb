@@ -304,7 +304,7 @@ class RecurringTransaction
       def freeze_expected_amount!
         return if occurrence.expected_amount.present?
 
-        occurrence.update!(expected_amount: occurrence.resolved_expected_amount)
+        occurrence.update!(expected_amount: occurrence.planned_amount)
       end
 
       # A bill's category says what its payments are, so a payment confirmed

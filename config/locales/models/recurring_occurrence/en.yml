@@ -1,0 +1,9 @@
+---
+en:
+  activerecord:
+    errors:
+      models:
+        recurring_occurrence:
+          attributes:
+            override_amount:
+              closed: can only change while the date is still open

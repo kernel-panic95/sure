@@ -43,8 +43,10 @@ class RecurringTransaction
       def recent_paid_occurrences_for(series_ids)
         return {} if series_ids.empty?
 
+        # Adjusted dates are one-offs, so they are no evidence of a price.
         ranked = RecurringOccurrence
                    .paid
+                   .where(override_amount: nil)
                    .where(recurring_transaction_id: series_ids)
                    .select(
                      "recurring_occurrences.*",

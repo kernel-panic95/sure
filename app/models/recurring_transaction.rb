@@ -339,7 +339,7 @@ class RecurringTransaction < ApplicationRecord
       .where(expected_amount: nil)
       .where("due_on <= ?", Date.current)
       .find_each do |occurrence|
-        occurrence.update!(expected_amount: occurrence.resolved_expected_amount(series_amount: was))
+        occurrence.update!(expected_amount: occurrence.planned_amount(series_amount: was))
       end
   end
 

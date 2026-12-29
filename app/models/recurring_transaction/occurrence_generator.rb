@@ -5,7 +5,8 @@ class RecurringTransaction
   #
   # Only scheduled, allocation-free rows are ever deleted, and only ones that
   # are not yet due — except the date a one-payment plan was moved off.
-  # Anything closed or carrying a payment is immutable history.
+  # Anything closed or carrying a payment is immutable history, and a row the
+  # user adjusted outlives a schedule edit.
   class OccurrenceGenerator
     HORIZON_DAYS = 90
 
@@ -46,7 +47,7 @@ class RecurringTransaction
       removable = series.recurring_occurrences
                         .open_status
                         .where.not(id: RecurringAllocation.select(:recurring_occurrence_id))
-      doomed = removable.where("due_on >= ?", Date.current)
+      doomed = removable.where(override_amount: nil).where("due_on >= ?", Date.current)
       doomed = doomed.or(removable.where(original_due_on: single_payment_moved_from)) if single_payment_moved_from
 
       doomed.delete_all
